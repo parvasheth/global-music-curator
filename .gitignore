@@ -1,0 +1,23 @@
+# Sensitive Authentication Files (DO NOT PUSH)
+secrets.json
+headers_auth.json
+oauth.json
+test_auth.json
+
+# Python caches and environments
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.env/
+.venv/
+env.bak/
+venv.bak/
+
+# Local configuration
+.vscode/
+.idea/
+.DS_Store
