@@ -4,6 +4,7 @@ from ytmusicapi.auth.oauth import OAuthCredentials
 import google.generativeai as genai
 import os
 import json
+import concurrent.futures
 
 # --- AI Curator (The Brain) ---
 class AICurator:
@@ -153,16 +154,25 @@ class CloudMusicCurator:
         except Exception as e:
             return f"Error creating playlist: {str(e)}"
 
-        # 2. Add Songs
+        # 2. Add Songs (Parallelized to prevent Cloud Function timeout)
         video_ids = []
         
-        for song in song_list:
-            t = song.get('title', '')
-            a = song.get('artist', '')
-            
-            vid = self.search_song(t, a)
-            if vid:
-                video_ids.append(vid)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+            # Create a list of futures for our searches
+            futures = []
+            for song in song_list:
+                t = song.get('title', '')
+                a = song.get('artist', '')
+                futures.append(executor.submit(self.search_song, t, a))
+                
+            # Collect results as they complete
+            for future in concurrent.futures.as_completed(futures):
+                try:
+                    vid = future.result()
+                    if vid:
+                        video_ids.append(vid)
+                except Exception as e:
+                    print(f"Error in parallel search: {e}")
 
         # 3. Save
         if video_ids:
