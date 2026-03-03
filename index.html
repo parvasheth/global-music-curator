@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- PWA iOS Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Music Curator">
+    <link rel="apple-touch-icon" href="https://upload.wikimedia.org/wikipedia/commons/e/e6/Youtube_Music.png">
+    
+    <title>Elite Music Discovery</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-main: #ffffff;
+            --text-muted: #aaaaaa;
+            --accent: #1DB954;
+            --input-bg: #2a2a2a;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overscroll-behavior-y: none;
+        }
+
+        /* Safe Area padding for iPhones with Notches/Dynamic Islands */
+        .container {
+            padding: env(safe-area-inset-top, 20px) 24px env(safe-area-inset-bottom, 20px) 24px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            max-width: 600px;
+            margin: 0 auto;
+            width: calc(100% - 48px);
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: 30px;
+            margin-top: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }
+
+        input[type="text"], textarea {
+            width: 100%;
+            background-color: var(--input-bg);
+            border: none;
+            border-radius: 12px;
+            padding: 16px;
+            color: var(--text-main);
+            font-size: 16px;
+            font-family: inherit;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        input[type="text"]:focus, textarea:focus {
+            box-shadow: 0 0 0 2px var(--accent);
+        }
+
+        textarea {
+            resize: none;
+            height: 120px;
+        }
+
+        .btn {
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            padding: 18px;
+            font-size: 18px;
+            font-weight: bold;
+            width: 100%;
+            margin-top: auto;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loader {
+            display: none;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 3px solid white;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Result View */
+        #result-view {
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+        }
+
+        iframe {
+            flex: 1;
+            border: none;
+            width: 100%;
+            background-color: var(--bg-color);
+        }
+
+        .back-btn {
+            background-color: var(--input-bg);
+            margin-top: 15px;
+        }
+
+        #error-msg {
+            color: #ff4d4d;
+            font-size: 14px;
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="input-view">
+        <h1>Elite Music<br>Discovery</h1>
+
+        <div class="input-group">
+            <label>THE VIBE</label>
+            <input type="text" id="mood" placeholder="e.g. Japanese Jazz, Workout...">
+        </div>
+
+        <div class="input-group">
+            <label>INPUT DNA (SONGS/ARTISTS)</label>
+            <textarea id="songs" placeholder="Enter your reference tracks here..."></textarea>
+        </div>
+        
+        <div id="error-msg"></div>
+
+        <button class="btn" id="submit-btn" onclick="curatePlaylist()">
+            <span id="btn-text">Generate Playlist</span>
+            <div class="loader" id="loader"></div>
+        </button>
+    </div>
+
+    <!-- The iframe securely displays the resulting HTML sent from Google Cloud -->
+    <div class="container" id="result-view" style="padding: 0; padding-bottom: env(safe-area-inset-bottom, 20px);">
+        <iframe id="result-frame"></iframe>
+        <button class="btn back-btn" onclick="resetApp()" style="margin: 0 24px; width: calc(100% - 48px);">Curate Another Vibe</button>
+    </div>
+
+    <script>
+        // --- 🔴 REPLACE THIS WITH YOUR GOOGLE CLOUD FUNCTION URL 🔴 ---
+        const CLOUD_FUNCTION_URL = "https://music-bot-224696010614.us-central1.run.app";
+
+        async function curatePlaylist() {
+            const mood = document.getElementById('mood').value.trim();
+            const songs = document.getElementById('songs').value.trim();
+            const btn = document.getElementById('submit-btn');
+            const btnText = document.getElementById('btn-text');
+            const loader = document.getElementById('loader');
+            const errorMsg = document.getElementById('error-msg');
+
+            if (!mood || !songs) {
+                errorMsg.innerText = "Please fill out both the Vibe and Input DNA.";
+                return;
+            }
+
+            // UI Loading state
+            btn.disabled = true;
+            btnText.style.display = 'none';
+            loader.style.display = 'block';
+            errorMsg.innerText = "";
+
+            try {
+                const response = await fetch(CLOUD_FUNCTION_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mood: mood, songs: songs })
+                });
+
+                const htmlText = await response.text();
+
+                if (response.ok) {
+                    // Show Result View
+                    document.getElementById('input-view').style.display = 'none';
+                    document.getElementById('result-view').style.display = 'flex';
+                    
+                    // Inject the gorgeous HTML received from Cloud Function into the iFrame
+                    const iframe = document.getElementById('result-frame');
+                    iframe.srcdoc = htmlText;
+                } else {
+                    errorMsg.innerText = `Server Error: ${htmlText}`;
+                }
+            } catch (error) {
+                errorMsg.innerText = `Network Error: ${error.message}`;
+            } finally {
+                // Reset UI Loading state
+                btn.disabled = false;
+                btnText.style.display = 'block';
+                loader.style.display = 'none';
+            }
+        }
+
+        function resetApp() {
+            document.getElementById('input-view').style.display = 'flex';
+            document.getElementById('result-view').style.display = 'none';
+            document.getElementById('mood').value = '';
+            document.getElementById('songs').value = '';
+            document.getElementById('result-frame').srcdoc = '';
+        }
+
+        // Disable button if inputs are empty
+        const inputs = [document.getElementById('mood'), document.getElementById('songs')];
+        inputs.forEach(input => {
+            input.addEventListener('input', () => {
+                const isValid = inputs.every(i => i.value.trim() !== '');
+                document.getElementById('submit-btn').style.opacity = isValid ? '1' : '0.5';
+            });
+        });
+        document.getElementById('submit-btn').style.opacity = '0.5';
+    </script>
+</body>
+</html>
