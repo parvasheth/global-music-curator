@@ -21,4 +21,16 @@ setup_oauth(
     open_browser=True
 )
 
+import json
+try:
+    with open("oauth.json", "r") as f:
+        data = json.load(f)
+    # Inject credentials so ytmusicapi can refresh automatically
+    data["client_id"] = client_id
+    data["client_secret"] = client_secret
+    with open("oauth.json", "w") as f:
+        json.dump(data, f, indent=4)
+except Exception as e:
+    print(f"Warning: Could not inject Client ID/Secret into oauth.json: {e}")
+
 print("\n[SUCCESS] 'oauth.json' created! This file contains your permanent Refresh Token.")

@@ -102,31 +102,20 @@ class CloudMusicCurator:
         auth_file = "oauth.json"
         if os.path.exists(auth_file):
             print("Using oauth.json")
-            # Read JSON to get Client ID/Secret AND Clean it
-            creds = None
-            auth_dict = {}
+            
+            # Google Cloud Functions have a read-only filesystem.
+            # When ytmusicapi refreshes a token, it tries to save it back to the file.
+            # We must copy it to the writable /tmp/ directory first!
+            import shutil
+            tmp_auth_file = "/tmp/oauth.json"
             
             try:
-                with open(auth_file, "r") as f:
-                    data = json.load(f)
-                    
-                    # Extract Credentials
-                    if "client_id" in data and "client_secret" in data:
-                        creds = OAuthCredentials(
-                            client_id=data["client_id"],
-                            client_secret=data["client_secret"]
-                        )
-                    
-                    # Create Sanatized Auth Dict
-                    auth_dict = {k: v for k, v in data.items() if k not in ["client_id", "client_secret"]}
-                    
+                shutil.copy(auth_file, tmp_auth_file)
+                self.yt = YTMusic(tmp_auth_file)
             except Exception as e:
-                print(f"Error reading auth file: {e}")
-
-            if creds:
-                 self.yt = YTMusic(auth=auth_dict, oauth_credentials=creds)
-            else:
-                 self.yt = YTMusic(auth_file)
+                print(f"Error initializing OAuth from /tmp/: {e}")
+                # Ultimate fallback
+                self.yt = YTMusic(auth_file)
         else:
             raise FileNotFoundError("No 'headers_auth.json' or 'oauth.json' found.")
 
