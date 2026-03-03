@@ -182,10 +182,26 @@ class CloudMusicCurator:
 @functions_framework.http
 def music_bot(request):
     """HTTP Cloud Function."""
+    
+    # 1. Handle CORS Preflight Requests immediately
+    if request.method == 'OPTIONS':
+        headers = {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': 'POST',
+            'Access-Control-Allow-Headers': 'Content-Type',
+            'Access-Control-Max-Age': '3600'
+        }
+        return ('', 204, headers)
+
+    # Standard CORS headers for main response
+    cors_headers = {
+        'Access-Control-Allow-Origin': '*'
+    }
+    
     request_json = request.get_json(silent=True)
     request_args = request.args
 
-    # 1. Parse Input
+    # 2. Parse Input
     mood = "Unknown Mood"
     songs = []
 
@@ -205,9 +221,9 @@ def music_bot(request):
         mood = request.form.get('mood', mood)
 
     if not songs:
-         return 'Please provide "songs" list in JSON body or Form data.', 400
+         return ('Please provide "songs" list in JSON body or Form data.', 400, cors_headers)
 
-    # 2. Run AI Brain
+    # 3. Run AI Brain
     try:
         brain = AICurator()
         # If songs is a string (from Shortcut), clean it
@@ -342,9 +358,11 @@ def music_bot(request):
         
         # If it failed, show the basic message
         if "Error" in result_msg or "but no songs" in result_msg:
-             return result_msg, 500
+             return (result_msg, 500, cors_headers)
              
         # Return HTML
-        return html_response, 200, {'Content-Type': 'text/html; charset=utf-8'}
+        custom_headers = {'Content-Type': 'text/html; charset=utf-8'}
+        custom_headers.update(cors_headers)
+        return (html_response, 200, custom_headers)
     except Exception as e:
-        return f"System Error: {str(e)}", 500
+        return (f"System Error: {str(e)}", 500, cors_headers)
